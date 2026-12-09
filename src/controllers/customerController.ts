@@ -20,6 +20,8 @@ export const listCustomers = asyncHandler(async (req: Request, res: Response) =>
     userId: c.userId.toString(),
     shopName: c.shopName,
     phone: c.phone,
+    location: c.location ?? "",
+    mapLink: c.mapLink ?? "",
     shopId: userMap.get(c.userId.toString())?.shopId,
     isActive: userMap.get(c.userId.toString())?.isActive ?? false,
   }));
@@ -36,13 +38,15 @@ export const getCustomer = asyncHandler(async (req: Request, res: Response) => {
     userId: customer.userId.toString(),
     shopName: customer.shopName,
     phone: customer.phone,
+    location: customer.location ?? "",
+    mapLink: customer.mapLink ?? "",
     shopId: user?.shopId,
     isActive: user?.isActive ?? false,
   });
 });
 
 export const createCustomer = asyncHandler(async (req: Request, res: Response) => {
-  const { shopName, phone, shopId, pin } = req.body;
+  const { shopName, phone, shopId, pin, location = "", mapLink = "" } = req.body;
 
   const existing = await User.findOne({ shopId });
   if (existing) throw new ApiError("This Shop ID is already in use.", 409);
@@ -53,20 +57,24 @@ export const createCustomer = asyncHandler(async (req: Request, res: Response) =
     userId: user._id,
     shopName,
     phone,
+    location,
+    mapLink,
     createdBy: req.user!.userId,
     updatedBy: req.user!.userId,
   });
 
-  return ok(res, { id: customer._id.toString(), shopId: user.shopId, shopName, phone, isActive: true }, 201);
+  return ok(res, { id: customer._id.toString(), shopId: user.shopId, shopName, phone, location, mapLink, isActive: true }, 201);
 });
 
 export const updateCustomer = asyncHandler(async (req: Request, res: Response) => {
   const customer = await Customer.findById(req.params.id);
   if (!customer) throw new ApiError("Customer not found.", 404);
 
-  const { shopName, phone, isActive, pin } = req.body;
+  const { shopName, phone, isActive, pin, location, mapLink } = req.body;
   if (shopName !== undefined) customer.shopName = shopName;
   if (phone !== undefined) customer.phone = phone;
+  if (location !== undefined) customer.location = location;
+  if (mapLink !== undefined) customer.mapLink = mapLink;
   customer.updatedBy = req.user!.userId as never;
   await customer.save();
 
@@ -77,7 +85,13 @@ export const updateCustomer = asyncHandler(async (req: Request, res: Response) =
     await User.findByIdAndUpdate(customer.userId, update);
   }
 
-  return ok(res, { id: customer._id.toString(), shopName: customer.shopName, phone: customer.phone });
+  return ok(res, {
+    id: customer._id.toString(),
+    shopName: customer.shopName,
+    phone: customer.phone,
+    location: customer.location ?? "",
+    mapLink: customer.mapLink ?? "",
+  });
 });
 
 function escapeRegex(value: string): string {

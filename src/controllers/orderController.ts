@@ -1,7 +1,9 @@
 import type { Request, Response } from "express";
 import { asyncHandler } from "../middleware/errorHandler";
 import { ok, ApiError } from "../utils/apiResponse";
-import { Order } from "../models/Order";
+import { Order, type IOrder } from "../models/Order";
+import { Customer } from "../models/Customer";
+import type { HydratedDocument } from "mongoose";
 import { createOrder, updateOrderItems, markOrderCompleted } from "../services/orderService";
 import { getPageParams } from "../utils/pagination";
 
@@ -31,6 +33,7 @@ export const listOrders = asyncHandler(async (req: Request, res: Response) => {
   res.setHeader("X-Total-Count", String(total));
   res.setHeader("X-Page", String(page));
   res.setHeader("X-Has-More", String(skip + orders.length < total));
+  if (req.user!.role === "ADMIN") return ok(res, await withShopLocations(orders));
   return ok(res, orders);
 });
 
@@ -40,6 +43,7 @@ export const getOrderById = asyncHandler(async (req: Request, res: Response) => 
   if (req.user!.role === "CUSTOMER" && order.customerId.toString() !== req.user!.userId) {
     throw new ApiError("You do not have permission to do this.", 403);
   }
+  if (req.user!.role === "ADMIN") return ok(res, (await withShopLocations([order]))[0]);
   return ok(res, order);
 });
 
@@ -59,6 +63,25 @@ export const patchOrderStatus = asyncHandler(async (req: Request, res: Response)
   const order = await markOrderCompleted(req.params.id);
   return ok(res, order);
 });
+
+/**
+ * Adds the shop's CURRENT location (from its customer profile) to orders for
+ * the admin, so the delivery team can open the map straight from an order.
+ * Looked up live rather than snapshotted, so a location added to a shop
+ * later also shows on its older orders.
+ */
+export async function withShopLocations(orders: HydratedDocument<IOrder>[]) {
+  if (orders.length === 0) return [];
+  const userIds = [...new Set(orders.map((o) => o.customerId.toString()))];
+  const customers = await Customer.find({ userId: { $in: userIds } })
+    .select("userId location mapLink")
+    .lean();
+  const byUser = new Map(customers.map((c) => [c.userId.toString(), c]));
+  return orders.map((o) => {
+    const c = byUser.get(o.customerId.toString());
+    return { ...o.toJSON(), shopLocation: c?.location ?? "", shopMapLink: c?.mapLink ?? "" };
+  });
+}
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

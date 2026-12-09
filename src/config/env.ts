@@ -19,6 +19,15 @@ const jwtSecret = isProduction
   ? required("JWT_SECRET")
   : required("JWT_SECRET", "dev-only-insecure-secret-change-me");
 
+function parseCorsOrigin(raw: string | undefined): string | string[] {
+  if (!raw || raw.trim() === "*") return "*";
+  const origins = raw
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return origins.length === 1 ? origins[0] : origins;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: parseInt(process.env.PORT ?? "4000", 10),
@@ -26,7 +35,10 @@ export const env = {
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "30d",
   apiUrl: process.env.API_URL ?? "http://localhost:4000",
-  corsOrigin: process.env.CORS_ORIGIN ?? "*",
+  // Browsers send the Origin header without a trailing slash, so
+  // "https://admin.amren.ae/" would never match - normalise it. A
+  // comma-separated list allows several sites (e.g. admin + staging).
+  corsOrigin: parseCorsOrigin(process.env.CORS_ORIGIN),
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? "",
     apiKey: process.env.CLOUDINARY_API_KEY ?? "",

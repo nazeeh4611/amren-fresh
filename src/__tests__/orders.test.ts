@@ -155,3 +155,25 @@ describe("updateOrderItems", () => {
     ).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+describe("withShopLocations (admin order views)", () => {
+  it("adds the shop's current location and map link to each order", async () => {
+    const { withShopLocations } = await import("../controllers/orderController");
+    const withLoc = await makeCustomer("AMR001");
+    const noLoc = await makeCustomer("AMR002");
+    await Customer.updateOne(
+      { userId: withLoc._id },
+      { location: "Al Quoz 3, Dubai", mapLink: "https://maps.app.goo.gl/abc" }
+    );
+    const product = await makeProduct();
+
+    await createOrder(withLoc._id.toString(), "k1", [{ productId: product._id.toString(), quantity: 1 }]);
+    await createOrder(noLoc._id.toString(), "k2", [{ productId: product._id.toString(), quantity: 1 }]);
+    const orders = await Order.find().sort({ orderNumber: 1 });
+
+    const result = await withShopLocations(orders);
+    expect(result[0]).toMatchObject({ shopLocation: "Al Quoz 3, Dubai", shopMapLink: "https://maps.app.goo.gl/abc" });
+    expect(result[1]).toMatchObject({ shopLocation: "", shopMapLink: "" });
+    expect(result[0].orderNumber).toBe(orders[0].orderNumber);
+  });
+});

@@ -61,5 +61,7 @@ orderSchema.index({ customerId: 1, idempotencyKey: 1 }, { unique: true });
 orderSchema.index({ customerId: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ customerId: 1, businessDate: 1 });
+// Dashboard counts today's NEW / COMPLETED orders on every refresh.
+orderSchema.index({ businessDate: 1, status: 1 });
 
 export const Order = model<IOrder>("Order", orderSchema);

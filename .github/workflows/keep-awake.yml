@@ -1,0 +1,25 @@
+# Backup keep-awake for the Render free-tier API.
+# The server also pings itself (src/services/keepAlive.ts); this job wakes it
+# from outside every ~10 minutes in case it was restarted and fell asleep.
+# GitHub may delay scheduled runs by a few minutes under load - that's fine.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 90 https://amren-fresh-agyl.onrender.com/health; then
+              echo; echo "API is awake"; exit 0
+            fi
+            echo "Attempt $attempt failed, retrying in 15s..."; sleep 15
+          done
+          echo "API did not respond"; exit 1
